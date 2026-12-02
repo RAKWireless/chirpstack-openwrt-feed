@@ -8,6 +8,17 @@ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/chirpstack/chirpstack/tar.gz/v$(PKG_VERSION)?
 PKG_HASH:=583cd9bc9b3c0f7bf8202fba743816ec1fc90b03e6f8cad54eb74d92ac9bd409
 
+# The UI's gRPC-web bindings come from npm, and ChirpStack doesn't publish them for every
+# release: there is no 4.19.1 on npm, and 4.19.1's api/proto is identical to 4.19.0's.
+# On the next version bump, check npm and set this back to $(PKG_VERSION) if it exists.
+CHIRPSTACK_API_VERSION:=4.19.0
+
+# ChirpStack pins the UI's dependencies in ui/pnpm-lock.yaml, which yarn ignores, so yarn
+# takes the newest versions the ranges allow. chart.js 4.6 brings @kurkle/color 0.6, whose
+# color().rgbString() is typed string | undefined, and the UI no longer type-checks
+# (src/components/MetricHeatmap.tsx). Pin what the lockfile pins.
+CHIRPSTACK_UI_PINS:=chart.js@4.5.1
+
 PKG_MAINTAINER:=Orne Brocaar <info@brocaar.com>
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
@@ -74,7 +85,7 @@ endef
 define Build/Compile
 	(cd $(PKG_BUILD_DIR)/ui && \
 		yarn install --ignore-engines && \
-		yarn add --ignore-engines @chirpstack/chirpstack-api-grpc-web@$(PKG_VERSION) && \
+		yarn add --ignore-engines @chirpstack/chirpstack-api-grpc-web@$(CHIRPSTACK_API_VERSION) $(CHIRPSTACK_UI_PINS) && \
 		yarn build \
 	)
 	$(call Build/Compile/Cargo,chirpstack,--no-default-features --features sqlite)
